@@ -1,4 +1,4 @@
-﻿package com.example.todo;
+package com.example.todo;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

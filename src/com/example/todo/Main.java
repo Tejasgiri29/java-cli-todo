@@ -1,4 +1,4 @@
-﻿package com.example.todo;
+package com.example.todo;
 
 import java.nio.file.Path;
 import java.util.List;
