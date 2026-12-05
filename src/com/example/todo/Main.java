@@ -10,12 +10,16 @@ public class Main {
     private static final Path DEFAULT_STORE = Path.of("data", "todos.txt");
 
     public static void main(String[] args) {
-        if (args.length == 0) {
+        run(args, DEFAULT_STORE);
+    }
+
+    public static void run(String[] args, Path storePath) {
+        if (args == null || args.length == 0) {
             printUsage();
             return;
         }
 
-        TodoService service = new TodoService(new TodoRepository(DEFAULT_STORE));
+        TodoService service = new TodoService(new TodoRepository(storePath));
         String command = args[0].toLowerCase();
 
         try {
