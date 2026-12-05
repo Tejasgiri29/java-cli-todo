@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class Main {
     private static final Path DEFAULT_STORE = Path.of("data", "todos.txt");
@@ -26,6 +27,7 @@ public class Main {
             switch (command) {
                 case "add" -> handleAdd(service, args);
                 case "list" -> handleList(service, args);
+                case "edit" -> handleEdit(service, args);
                 case "done" -> {
                     int id = parseId(args);
                     if (id < 0) return;
@@ -123,6 +125,64 @@ public class Main {
         }
     }
 
+    private static void handleEdit(TodoService service, String[] args) throws Exception {
+        int id = parseId(args);
+        if (id < 0) return;
+
+        String newTitle = null;
+        Priority newPriority = null;
+        boolean updateDueDate = false;
+        LocalDate newDueDate = null;
+        boolean hasAnyChange = false;
+
+        for (int i = 2; i < args.length; i++) {
+            String token = args[i];
+            switch (token.toLowerCase()) {
+                case "--title", "-t" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value after " + token);
+                    }
+                    newTitle = args[++i];
+                    hasAnyChange = true;
+                }
+                case "--priority", "-p" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value after " + token);
+                    }
+                    newPriority = Priority.parse(args[++i]);
+                    hasAnyChange = true;
+                }
+                case "--due", "-d" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing date (YYYY-MM-DD) after " + token);
+                    }
+                    newDueDate = parseDate(args[++i]);
+                    updateDueDate = true;
+                    hasAnyChange = true;
+                }
+                case "--clear-due" -> {
+                    newDueDate = null;
+                    updateDueDate = true;
+                    hasAnyChange = true;
+                }
+                default -> throw new IllegalArgumentException("Unknown edit option: " + args[i]);
+            }
+        }
+
+        if (!hasAnyChange) {
+            throw new IllegalArgumentException("Specify at least one change: --title, --priority, --due, or --clear-due.");
+        }
+
+        Optional<Todo> updatedOpt = service.edit(id, newTitle, newPriority, updateDueDate, newDueDate);
+        if (updatedOpt.isPresent()) {
+            Todo updated = updatedOpt.get();
+            String dueInfo = updated.dueDate() != null ? " (due " + updated.dueDate() + ")" : "";
+            System.out.println("Updated #" + updated.id() + " [" + updated.priority() + "]: " + updated.title() + dueInfo);
+        } else {
+            System.err.println("Todo not found: #" + id);
+        }
+    }
+
     private static LocalDate parseDate(String raw) {
         try {
             return LocalDate.parse(raw.trim());
@@ -150,6 +210,7 @@ public class Main {
                 Usage:
                   todo add <task title> [--priority low|medium|high] [--due YYYY-MM-DD]
                   todo list [--pending|--completed] [--priority low|medium|high|--high|--medium|--low] [--due-today|--overdue]
+                  todo edit <id> [--title <new title>] [--priority low|medium|high] [--due YYYY-MM-DD | --clear-due]
                   todo done <id>
                   todo delete <id>
                 """);

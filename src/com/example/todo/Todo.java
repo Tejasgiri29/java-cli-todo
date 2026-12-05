@@ -19,6 +19,17 @@ public record Todo(
         return new Todo(id, title, done, createdAt, priority, dueDate);
     }
 
+    public Todo withDetails(String newTitle, Priority newPriority, LocalDate newDueDate) {
+        return new Todo(
+                id,
+                newTitle != null ? newTitle : title,
+                completed,
+                createdAt,
+                newPriority != null ? newPriority : priority,
+                newDueDate
+        );
+    }
+
     public String toLine() {
         String safeTitle = title.replace("|", "/").replace("\n", " ").replace("\r", " ");
         String dueStr = dueDate == null ? "NONE" : dueDate.toString();

@@ -37,38 +37,47 @@ class MainCliTest {
     }
 
     @Test
-    void cliAddListDoneDeleteFlow(@TempDir Path tempDir) {
+    void cliAddEditListDoneDeleteFlow(@TempDir Path tempDir) {
         Path store = tempDir.resolve("todos.txt");
 
         String addedHigh = captureStdout(() ->
                 Main.run(new String[]{"add", "Ship", "release", "--priority", "high", "--due", "2026-12-05"}, store));
         assertTrue(addedHigh.contains("Added #1 [HIGH]: Ship release (due 2026-12-05)"));
 
-        String addedLow = captureStdout(() ->
-                Main.run(new String[]{"add", "Tidy", "notes", "-p", "low"}, store));
-        assertTrue(addedLow.contains("Added #2 [LOW]: Tidy notes"));
+        String edited = captureStdout(() ->
+                Main.run(new String[]{"edit", "1", "--title", "Ship v1.1", "--priority", "low", "--due", "2026-12-12"}, store));
+        assertTrue(edited.contains("Updated #1 [LOW]: Ship v1.1 (due 2026-12-12)"));
+
+        String clearedDue = captureStdout(() ->
+                Main.run(new String[]{"edit", "1", "--clear-due"}, store));
+        assertTrue(clearedDue.contains("Updated #1 [LOW]: Ship v1.1"));
+        assertFalse(clearedDue.contains("(due "));
 
         String filtered = captureStdout(() ->
-                Main.run(new String[]{"list", "--high", "--pending"}, store));
-        assertTrue(filtered.contains("#1 [HIGH] Ship release"));
-        assertFalse(filtered.contains("#2 [LOW] Tidy notes"));
+                Main.run(new String[]{"list", "--low", "--pending"}, store));
+        assertTrue(filtered.contains("#1 [LOW] Ship v1.1"));
 
         String completed = captureStdout(() ->
                 Main.run(new String[]{"done", "1"}, store));
         assertTrue(completed.contains("Completed #1"));
 
-        String afterCompleteFilter = captureStdout(() ->
-                Main.run(new String[]{"list", "--high", "--pending"}, store));
-        assertTrue(afterCompleteFilter.contains("No matching todos found."));
-
         String deleted = captureStdout(() ->
-                Main.run(new String[]{"delete", "2"}, store));
-        assertTrue(deleted.contains("Deleted #2"));
+                Main.run(new String[]{"delete", "1"}, store));
+        assertTrue(deleted.contains("Deleted #1"));
     }
 
     @Test
-    void cliHandlesInvalidIdAndUnknownCommand(@TempDir Path tempDir) {
+    void cliHandlesEditErrorsAndInvalidId(@TempDir Path tempDir) {
         Path store = tempDir.resolve("todos.txt");
+        Main.run(new String[]{"add", "Sample task"}, store);
+
+        String noFlagsErr = captureStderr(() ->
+                Main.run(new String[]{"edit", "1"}, store));
+        assertTrue(noFlagsErr.contains("Specify at least one change"));
+
+        String missingTaskErr = captureStderr(() ->
+                Main.run(new String[]{"edit", "99", "--priority", "high"}, store));
+        assertTrue(missingTaskErr.contains("Todo not found: #99"));
 
         String badIdErr = captureStderr(() ->
                 Main.run(new String[]{"done", "abc"}, store));

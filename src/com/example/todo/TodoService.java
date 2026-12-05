@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public class TodoService {
     public record Filter(
@@ -70,6 +71,30 @@ public class TodoService {
         return repository.loadAll().stream()
                 .filter(todo -> active.matches(todo, referenceDate))
                 .toList();
+    }
+
+    public Optional<Todo> edit(int id, String newTitle, Priority newPriority, boolean updateDueDate, LocalDate newDueDate) throws IOException {
+        String resolvedTitle = null;
+        if (newTitle != null) {
+            String trimmed = newTitle.trim();
+            if (trimmed.isEmpty()) {
+                throw new IllegalArgumentException("Todo title cannot be empty.");
+            }
+            resolvedTitle = trimmed;
+        }
+
+        List<Todo> todos = repository.loadAll();
+        for (int i = 0; i < todos.size(); i++) {
+            Todo current = todos.get(i);
+            if (current.id() == id) {
+                LocalDate resolvedDue = updateDueDate ? newDueDate : current.dueDate();
+                Todo updated = current.withDetails(resolvedTitle, newPriority, resolvedDue);
+                todos.set(i, updated);
+                repository.saveAll(todos);
+                return Optional.of(updated);
+            }
+        }
+        return Optional.empty();
     }
 
     public boolean complete(int id) throws IOException {
