@@ -1,6 +1,9 @@
 package com.example.todo;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
@@ -17,27 +20,8 @@ public class Main {
 
         try {
             switch (command) {
-                case "add" -> {
-                    if (args.length < 2) {
-                        System.err.println("Error: provide a task title.");
-                        printUsage();
-                        return;
-                    }
-                    String title = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
-                    Todo created = service.add(title);
-                    System.out.println("Added #" + created.id() + ": " + created.title());
-                }
-                case "list" -> {
-                    List<Todo> todos = service.list();
-                    if (todos.isEmpty()) {
-                        System.out.println("No todos found.");
-                        return;
-                    }
-                    for (Todo todo : todos) {
-                        String box = todo.completed() ? "[x]" : "[ ]";
-                        System.out.printf("%s #%d - %s%n", box, todo.id(), todo.title());
-                    }
-                }
+                case "add" -> handleAdd(service, args);
+                case "list" -> handleList(service, args);
                 case "done" -> {
                     int id = parseId(args);
                     if (id < 0) return;
@@ -66,6 +50,83 @@ public class Main {
         }
     }
 
+    private static void handleAdd(TodoService service, String[] args) throws Exception {
+        Priority priority = Priority.MEDIUM;
+        LocalDate dueDate = null;
+        List<String> titleParts = new ArrayList<>();
+
+        for (int i = 1; i < args.length; i++) {
+            String token = args[i];
+            switch (token.toLowerCase()) {
+                case "--priority", "-p" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value after " + token);
+                    }
+                    priority = Priority.parse(args[++i]);
+                }
+                case "--due", "-d" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing date (YYYY-MM-DD) after " + token);
+                    }
+                    dueDate = parseDate(args[++i]);
+                }
+                default -> titleParts.add(token);
+            }
+        }
+
+        String title = String.join(" ", titleParts);
+        Todo created = service.add(title, priority, dueDate);
+        String dueInfo = created.dueDate() != null ? " (due " + created.dueDate() + ")" : "";
+        System.out.println("Added #" + created.id() + " [" + created.priority() + "]: " + created.title() + dueInfo);
+    }
+
+    private static void handleList(TodoService service, String[] args) throws Exception {
+        Boolean completed = null;
+        Priority priority = null;
+        boolean dueToday = false;
+        boolean overdue = false;
+
+        for (int i = 1; i < args.length; i++) {
+            String token = args[i].toLowerCase();
+            switch (token) {
+                case "--pending" -> completed = false;
+                case "--completed" -> completed = true;
+                case "--due-today" -> dueToday = true;
+                case "--overdue" -> overdue = true;
+                case "--priority", "-p" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value after " + token);
+                    }
+                    priority = Priority.parse(args[++i]);
+                }
+                case "--high" -> priority = Priority.HIGH;
+                case "--medium" -> priority = Priority.MEDIUM;
+                case "--low" -> priority = Priority.LOW;
+                default -> throw new IllegalArgumentException("Unknown list filter: " + args[i]);
+            }
+        }
+
+        TodoService.Filter filter = new TodoService.Filter(completed, priority, dueToday, overdue);
+        List<Todo> todos = service.list(filter, LocalDate.now());
+        if (todos.isEmpty()) {
+            System.out.println("No matching todos found.");
+            return;
+        }
+        for (Todo todo : todos) {
+            String box = todo.completed() ? "[x]" : "[ ]";
+            String duePart = todo.dueDate() != null ? " | due: " + todo.dueDate() : "";
+            System.out.printf("%s #%d [%s] %s%s%n", box, todo.id(), todo.priority(), todo.title(), duePart);
+        }
+    }
+
+    private static LocalDate parseDate(String raw) {
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Invalid date '" + raw + "'. Use YYYY-MM-DD format.");
+        }
+    }
+
     private static int parseId(String[] args) {
         if (args.length < 2) {
             System.err.println("Error: provide a numeric task ID.");
@@ -83,8 +144,8 @@ public class Main {
     private static void printUsage() {
         System.out.println("""
                 Usage:
-                  todo add <task title>
-                  todo list
+                  todo add <task title> [--priority low|medium|high] [--due YYYY-MM-DD]
+                  todo list [--pending|--completed] [--priority low|medium|high|--high|--medium|--low] [--due-today|--overdue]
                   todo done <id>
                   todo delete <id>
                 """);
