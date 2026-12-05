@@ -24,9 +24,11 @@
 hs_err_pid*
 replay_pid*
 =======
-ï»¿*.class
+Ã¯Â»Â¿*.class
 out/
 data/
 .DS_Store
 >>>>>>> b828eb2 (chore: initialize project and add .gitignore)
 dist/
+test-out/
+lib/
