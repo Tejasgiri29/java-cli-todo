@@ -49,24 +49,41 @@ class TodoAppTest {
         Path store = dir.resolve("todos.txt");
         TodoService service = new TodoService(new TodoRepository(store));
 
-        LocalDate today = LocalDate.of(2026, 12, 5);
+        LocalDate today = LocalDate.of(2026, 12, 6);
         Todo t1 = service.add("Write tests", Priority.HIGH, today);
-        Todo t2 = service.add("Pay bill", Priority.MEDIUM, LocalDate.of(2026, 12, 1));
+        Todo t2 = service.add("Pay bill", Priority.MEDIUM, today.minusDays(2));
         Todo t3 = service.add("Read book", Priority.LOW, null);
+        Todo t4 = service.add("Plan sprint", Priority.MEDIUM, today.plusDays(3));
 
         assertEquals(1, t1.id());
         assertEquals(2, t2.id());
         assertEquals(3, t3.id());
+        assertEquals(4, t4.id());
 
+        // Due today matches only tasks due on reference date
+        List<Todo> dueToday = service.list(new TodoService.Filter(null, null, true, false), today);
+        assertEquals(1, dueToday.size());
+        assertEquals("Write tests", dueToday.get(0).title());
+
+        // Overdue matches only pending tasks strictly before reference date
+        List<Todo> overdue = service.list(new TodoService.Filter(null, null, false, true), today);
+        assertEquals(1, overdue.size());
+        assertEquals("Pay bill", overdue.get(0).title());
+
+        // Completing an overdue task removes it from overdue results
+        assertTrue(service.complete(t2.id()));
+        assertTrue(service.list(new TodoService.Filter(null, null, false, true), today).isEmpty());
+
+        // Completing t1 updates completed vs pending counts
         assertTrue(service.complete(t1.id()));
-        assertEquals(1, service.list(new TodoService.Filter(true, null, false, false), today).size());
+        assertEquals(2, service.list(new TodoService.Filter(true, null, false, false), today).size());
         assertEquals(2, service.list(new TodoService.Filter(false, null, false, false), today).size());
-        assertEquals(1, service.list(new TodoService.Filter(false, null, false, true), today).size());
 
-        assertTrue(service.delete(t2.id()));
+        // Delete removes task
+        assertTrue(service.delete(t3.id()));
         List<Todo> remaining = service.list();
-        assertEquals(2, remaining.size());
-        assertFalse(remaining.stream().anyMatch(t -> t.id() == t2.id()));
+        assertEquals(3, remaining.size());
+        assertFalse(remaining.stream().anyMatch(t -> t.id() == t3.id()));
     }
 
     @Test
