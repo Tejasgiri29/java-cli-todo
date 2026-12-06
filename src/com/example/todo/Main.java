@@ -91,6 +91,7 @@ public class Main {
         Priority priority = null;
         boolean dueToday = false;
         boolean overdue = false;
+        TodoService.SortBy sortBy = TodoService.SortBy.ID;
 
         for (int i = 1; i < args.length; i++) {
             String token = args[i].toLowerCase();
@@ -105,6 +106,12 @@ public class Main {
                     }
                     priority = Priority.parse(args[++i]);
                 }
+                case "--sort", "-s" -> {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value after " + token);
+                    }
+                    sortBy = TodoService.SortBy.parse(args[++i]);
+                }
                 case "--high" -> priority = Priority.HIGH;
                 case "--medium" -> priority = Priority.MEDIUM;
                 case "--low" -> priority = Priority.LOW;
@@ -113,7 +120,7 @@ public class Main {
         }
 
         TodoService.Filter filter = new TodoService.Filter(completed, priority, dueToday, overdue);
-        List<Todo> todos = service.list(filter, LocalDate.now());
+        List<Todo> todos = service.list(filter, LocalDate.now(), sortBy);
         if (todos.isEmpty()) {
             System.out.println("No matching todos found.");
             return;
@@ -209,7 +216,7 @@ public class Main {
         System.out.println("""
                 Usage:
                   todo add <task title> [--priority low|medium|high] [--due YYYY-MM-DD]
-                  todo list [--pending|--completed] [--priority low|medium|high|--high|--medium|--low] [--due-today|--overdue]
+                  todo list [--pending|--completed] [--priority low|medium|high|--high|--medium|--low] [--due-today|--overdue] [--sort id|priority|due]
                   todo edit <id> [--title <new title>] [--priority low|medium|high] [--due YYYY-MM-DD | --clear-due]
                   todo done <id>
                   todo delete <id>

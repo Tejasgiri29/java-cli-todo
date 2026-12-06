@@ -3,10 +3,52 @@ package com.example.todo;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 public class TodoService {
+    public enum SortBy {
+        ID,
+        PRIORITY,
+        DUE;
+
+        public static SortBy parse(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return ID;
+            }
+            return switch (raw.trim().toLowerCase()) {
+                case "id" -> ID;
+                case "priority", "prio" -> PRIORITY;
+                case "due", "duedate", "due-date" -> DUE;
+                default -> throw new IllegalArgumentException(
+                        "Invalid sort option '" + raw + "' (use id, priority, or due)."
+                );
+            };
+        }
+
+        public Comparator<Todo> comparator() {
+            return switch (this) {
+                case ID -> Comparator.comparingInt(Todo::id);
+                case PRIORITY -> Comparator.comparingInt((Todo t) -> priorityRank(t.priority()))
+                        .thenComparingInt(Todo::id);
+                case DUE -> Comparator.comparing(Todo::dueDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparingInt(Todo::id);
+            };
+        }
+
+        private static int priorityRank(Priority priority) {
+            if (priority == null) {
+                return 1;
+            }
+            return switch (priority) {
+                case HIGH -> 0;
+                case MEDIUM -> 1;
+                case LOW -> 2;
+            };
+        }
+    }
+
     public record Filter(
             Boolean completed,
             Priority priority,
@@ -66,10 +108,16 @@ public class TodoService {
     }
 
     public List<Todo> list(Filter filter, LocalDate today) throws IOException {
+        return list(filter, today, SortBy.ID);
+    }
+
+    public List<Todo> list(Filter filter, LocalDate today, SortBy sortBy) throws IOException {
         Filter active = filter == null ? Filter.none() : filter;
         LocalDate referenceDate = today == null ? LocalDate.now() : today;
+        SortBy ordering = sortBy == null ? SortBy.ID : sortBy;
         return repository.loadAll().stream()
                 .filter(todo -> active.matches(todo, referenceDate))
+                .sorted(ordering.comparator())
                 .toList();
     }
 

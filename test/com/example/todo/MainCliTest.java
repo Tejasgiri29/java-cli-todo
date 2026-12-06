@@ -68,6 +68,11 @@ class MainCliTest {
         assertFalse(overdueOut.contains("#1 [HIGH] Ship release"));
         assertFalse(overdueOut.contains("#3 [LOW] Future task"));
 
+        String sortedByDue = captureStdout(() ->
+                Main.run(new String[]{"list", "--sort", "due"}, store));
+        assertTrue(sortedByDue.indexOf("#2 [MEDIUM] Past due task") < sortedByDue.indexOf("#1 [HIGH] Ship release"));
+        assertTrue(sortedByDue.indexOf("#1 [HIGH] Ship release") < sortedByDue.indexOf("#3 [LOW] Future task"));
+
         String edited = captureStdout(() ->
                 Main.run(new String[]{"edit", "1", "--title", "Ship v1.1", "--priority", "low", "--due", "2026-12-12"}, store));
         assertTrue(edited.contains("Updated #1 [LOW]: Ship v1.1 (due 2026-12-12)"));

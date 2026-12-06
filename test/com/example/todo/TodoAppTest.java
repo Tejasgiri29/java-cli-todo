@@ -60,30 +60,45 @@ class TodoAppTest {
         assertEquals(3, t3.id());
         assertEquals(4, t4.id());
 
-        // Due today matches only tasks due on reference date
         List<Todo> dueToday = service.list(new TodoService.Filter(null, null, true, false), today);
         assertEquals(1, dueToday.size());
         assertEquals("Write tests", dueToday.get(0).title());
 
-        // Overdue matches only pending tasks strictly before reference date
         List<Todo> overdue = service.list(new TodoService.Filter(null, null, false, true), today);
         assertEquals(1, overdue.size());
         assertEquals("Pay bill", overdue.get(0).title());
 
-        // Completing an overdue task removes it from overdue results
         assertTrue(service.complete(t2.id()));
         assertTrue(service.list(new TodoService.Filter(null, null, false, true), today).isEmpty());
 
-        // Completing t1 updates completed vs pending counts
         assertTrue(service.complete(t1.id()));
         assertEquals(2, service.list(new TodoService.Filter(true, null, false, false), today).size());
         assertEquals(2, service.list(new TodoService.Filter(false, null, false, false), today).size());
 
-        // Delete removes task
         assertTrue(service.delete(t3.id()));
         List<Todo> remaining = service.list();
         assertEquals(3, remaining.size());
         assertFalse(remaining.stream().anyMatch(t -> t.id() == t3.id()));
+    }
+
+    @Test
+    void serviceSortingByPriorityAndDueDate(@TempDir Path dir) throws Exception {
+        Path store = dir.resolve("todos.txt");
+        TodoService service = new TodoService(new TodoRepository(store));
+
+        LocalDate base = LocalDate.of(2026, 12, 10);
+        service.add("No due low", Priority.LOW, null);
+        service.add("Later med", Priority.MEDIUM, base.plusDays(4));
+        service.add("Soon high", Priority.HIGH, base.plusDays(1));
+        service.add("Mid med", Priority.MEDIUM, base.plusDays(2));
+
+        List<Todo> byPriority = service.list(TodoService.Filter.none(), base, TodoService.SortBy.PRIORITY);
+        assertEquals(List.of("Soon high", "Later med", "Mid med", "No due low"),
+                byPriority.stream().map(Todo::title).toList());
+
+        List<Todo> byDue = service.list(TodoService.Filter.none(), base, TodoService.SortBy.DUE);
+        assertEquals(List.of("Soon high", "Mid med", "Later med", "No due low"),
+                byDue.stream().map(Todo::title).toList());
     }
 
     @Test
